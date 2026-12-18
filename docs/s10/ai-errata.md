@@ -31,3 +31,22 @@ Template:
 - The check that now guards it: `tests/s10/zero-quantity.test.ts` (CART-0002 accepted; leftovers-only is
   EMPTY_CART; negative is INVALID_QTY), and the compare.
 - For the next integration: normalise before you validate, and keep each module's error codes.
+
+## Entry 2 · Seam 2 test called the module's own formatter — the bug it was meant to catch would have passed
+
+- Seam / card: seam 2, inventory → notify (T-1002 / T-1003).
+- What the assistant did: the initial `tests/s10/seams.test.ts` computed the expected confirmation amount by calling
+  `formatRupees(order.totalPaise)` — the same function exported from `src/notify/index.ts`. If notify's
+  `formatRupees` omitted the `/100` (the sample-ai-draft bug), both the actual message and the expected value would
+  use the wrong amount, so they would match and the test would pass.
+- Why it looked right: the test checked `expect(message).toContain(formatRupees(order.totalPaise))` which reads as
+  "the message contains the formatted total" — a sensible assertion. The error was subtle: both sides delegated to
+  the same (potentially buggy) function.
+- How it was caught: running the seam 2 test against `origin/s10/sample-ai-draft` (which passes raw paise to
+  `inr.format`) showed the test passing — `2 passed` — even though the baseline:compare showed 942 messages wrong.
+- The fix: in `tests/s10/seams.test.ts`, added an independent `rupeesFromPaise` formatter (`inr.format(paise/100)`)
+  that does not delegate to `src/notify/index.ts`; the expected amount is now computed independently.
+- The check that now guards it: `seam 2: inventory → notify` in `tests/s10/seams.test.ts` — fails on
+  `origin/s10/sample-ai-draft` with `₹2,674.00 not found in … ₹2,67,400.00`.
+- For the next integration: when a test checks X by calling the same function that produces X, it cannot catch a
+  bug in that function. Use an independent reference in seam tests.
