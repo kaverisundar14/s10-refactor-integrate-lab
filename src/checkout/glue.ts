@@ -1,5 +1,5 @@
-// Checkout: capture → inventory → notify. Seam 1 (capture → inventory) now runs on the Order contract: inventory
-// receives the contract's lines as they are. Seam 2 (inventory → notify) still converts paise to rupees here.
+// Checkout: capture → inventory → notify. Both seams now run on the Order contract.
+// notify receives the Order directly; no conversions remain here.
 import { captureOrder, type RawCart } from '../capture/index.js';
 import { reserve, type Stock } from '../inventory/index.js';
 import { confirmationMessage, rejectionMessage } from '../notify/index.js';
@@ -36,11 +36,6 @@ export function checkout(cart: RawCart, stock: Stock): Outcome {
     status: 'accepted',
     reason: null,
     reserved: res.reserved,
-    message: confirmationMessage({
-      name: order.customerName,
-      orderRef: order.orderRef,
-      itemCount: order.lines.reduce((n, l) => n + l.quantity, 0),
-      total: order.totalPaise / 100,
-    }),
+    message: confirmationMessage(order),
   };
 }
